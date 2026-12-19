@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Play Nyx in your browser and take on the grand prize challenge.">
+  <meta name="theme-color" content="#111019">
+  <title>Nyx</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&display=swap">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #111019;
+      --gold: #efc580;
+      --paper: #fff3dc;
+      --line: #856744;
+    }
+
+    * { box-sizing: border-box; }
+    html { scrollbar-color: #b48b58 var(--ink); scrollbar-width: thin; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--paper);
+      background:
+        radial-gradient(ellipse at 50% 0%, #492c30 0%, transparent 52rem),
+        repeating-linear-gradient(120deg, #ffffff06 0 1px, transparent 1px 9px),
+        var(--ink);
+      font-family: system-ui, sans-serif;
+    }
+
+    main { width: min(74rem, calc(100% - 2rem)); margin: auto; padding: 1.5rem 0 2.5rem; }
+    header { text-align: center; padding: .5rem 0 clamp(1.25rem, 3vw, 2rem); }
+    .wordmark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .75rem;
+      color: var(--gold);
+      font: 700 clamp(1.35rem, 3vw, 2rem)/1.2 "Cinzel Decorative", Georgia, serif;
+      letter-spacing: .12em;
+    }
+    .wordmark::before, .wordmark::after {
+      content: "";
+      width: min(12vw, 6rem);
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--line));
+    }
+    .wordmark::after { transform: scaleX(-1); }
+    h1 {
+      margin: .65rem 0 .45rem;
+      font: 700 clamp(2.05rem, 6vw, 4.65rem)/1.05 "Cinzel Decorative", Georgia, serif;
+      text-shadow: 0 3px 28px #0008;
+      text-wrap: balance;
+    }
+    header p { margin: 0; color: var(--gold); font-size: clamp(.95rem, 2.5vw, 1.18rem); }
+    .frame {
+      position: relative;
+      padding: clamp(.35rem, 1vw, .65rem);
+      border: 1px solid var(--line);
+      background: #211a20;
+      box-shadow: 0 22px 65px #0009;
+    }
+    .frame::before, .frame::after,
+    .frame-inner::before, .frame-inner::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      width: 1.4rem;
+      height: 1.4rem;
+      border: solid var(--gold);
+      pointer-events: none;
+    }
+    .frame::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .frame::after { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .frame-inner::before { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+    .frame-inner::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+    #game {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(ellipse, #2d2432, #0d0b12 72%);
+      border: 1px solid #554238;
+    }
+    #game:fullscreen { width: 100%; height: 100%; border: 0; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 1rem;
+      text-align: center;
+      pointer-events: none;
+    }
+    #loading[hidden] { display: none; }
+    #status { margin: 0 0 .6rem; }
+    progress { width: min(13rem, 60vw); accent-color: var(--gold); }
+    .controls { display: flex; align-items: center; gap: .75rem; margin-top: .65rem; }
+    .gamepad-tip { margin: 0 auto 0 0; color: var(--gold); font-size: .9rem; }
+    #fullscreen {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--line);
+      background: #211a20;
+      color: var(--gold);
+      cursor: pointer;
+    }
+    #fullscreen:not(:disabled):hover { background: #39282a; }
+    #fullscreen:disabled { opacity: .6; cursor: default; }
+    .fullscreen-icon {
+      display: grid;
+      grid-template: repeat(2, 6px) / repeat(2, 6px);
+      gap: 6px;
+    }
+    .fullscreen-icon span { border: solid currentColor; }
+    .fullscreen-icon span:nth-child(1) { border-width: 2px 0 0 2px; }
+    .fullscreen-icon span:nth-child(2) { border-width: 2px 2px 0 0; }
+    .fullscreen-icon span:nth-child(3) { border-width: 0 0 2px 2px; }
+    .fullscreen-icon span:nth-child(4) { border-width: 0 2px 2px 0; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    canvas:focus-visible { outline-offset: -3px; }
+    #fullscreen-status { margin: 0; }
+    #fullscreen-status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="wordmark">Nyx</div>
+      <h1>Dare to Finish?</h1>
+      <p>Finish the game and win a grand prize.</p>
+    </header>
+
+    <section aria-label="Play Nyx">
+      <div class="frame">
+        <div class="frame-inner">
+          <div id="game">
+            <canvas id="unity-canvas" tabindex="0" aria-label="Nyx game"></canvas>
+            <div id="loading" role="status">
+              <p id="status">Loading Nyx…</p>
+              <progress id="progress" max="1" value="0" aria-label="Game loading progress"></progress>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="controls">
+        <p class="gamepad-tip">Playing with a gamepad is highly recommended.</p>
+        <p id="fullscreen-status" role="status"></p>
+        <button id="fullscreen" type="button" aria-label="Fullscreen" title="Fullscreen" disabled>
+          <span class="fullscreen-icon" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const game = document.querySelector("#game");
+    const canvas = document.querySelector("#unity-canvas");
+    const loading = document.querySelector("#loading");
+    const status = document.querySelector("#status");
+    const progress = document.querySelector("#progress");
+    const fullscreen = document.querySelector("#fullscreen");
+    const fullscreenStatus = document.querySelector("#fullscreen-status");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let wheelScrollTarget = null;
+    let wheelScrollFrame = 0;
+    let wheelScrollTime = 0;
+
+    const config = {
+      dataUrl: "Build/NyxWebRelease.data",
+      frameworkUrl: "Build/NyxWebRelease.framework.js",
+      codeUrl: "Build/NyxWebRelease.wasm",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "LightSouls",
+      productVersion: "1.0",
+      matchWebGLToCanvasSize: true
+    };
+
+    function showLoadError(error) {
+      console.error("Could not load Nyx", error);
+      status.textContent = "Could not load Nyx. Reload the page to try again.";
+      progress.hidden = true;
+    }
+
+    function animateWheelScroll(time) {
+      const current = window.scrollY;
+      const distance = wheelScrollTarget - current;
+      if (Math.abs(distance) < 1) {
+        window.scrollTo({ top: wheelScrollTarget, behavior: "instant" });
+        wheelScrollFrame = 0;
+        wheelScrollTarget = null;
+        return;
+      }
+
+      const elapsed = wheelScrollTime ? time - wheelScrollTime : 16;
+      const step = Math.min(Math.abs(distance), Math.max(1, Math.abs(distance) * (1 - Math.exp(-elapsed / 85))));
+      window.scrollTo({ top: current + Math.sign(distance) * step, behavior: "instant" });
+      wheelScrollTime = time;
+      wheelScrollFrame = requestAnimationFrame(animateWheelScroll);
+    }
+
+    function scrollPageOverCanvas(event) {
+      // Unity may cancel the wheel event after reading it as game input.
+      if (event.target !== canvas || !event.defaultPrevented ||
+          document.fullscreenElement || event.ctrlKey || event.shiftKey) {
+        if (wheelScrollFrame) {
+          cancelAnimationFrame(wheelScrollFrame);
+          wheelScrollFrame = 0;
+          wheelScrollTarget = null;
+        }
+        return;
+      }
+
+      const { deltaMode, deltaY } = event;
+      const lineHeight = parseFloat(getComputedStyle(document.body).lineHeight);
+      const scrollUnit = deltaMode === WheelEvent.DOM_DELTA_PAGE ? window.innerHeight
+        : deltaMode === WheelEvent.DOM_DELTA_LINE ? (lineHeight || 16)
+        : 1;
+      if (!deltaY) return;
+
+      const scroller = document.scrollingElement;
+      const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      const current = reducedMotion.matches ? window.scrollY : (wheelScrollTarget ?? window.scrollY);
+      const target = Math.min(maxScroll, Math.max(0, current + deltaY * scrollUnit));
+
+      if (reducedMotion.matches) {
+        window.scrollTo({ top: target, behavior: "instant" });
+        return;
+      }
+
+      // Keep a single animation running as new wheel input changes its destination.
+      wheelScrollTarget = target;
+      if (!wheelScrollFrame) {
+        wheelScrollTime = 0;
+        wheelScrollFrame = requestAnimationFrame(animateWheelScroll);
+      }
+    }
+
+    const loader = document.createElement("script");
+    loader.src = "Build/NyxWebRelease.loader.js";
+    loader.onload = async () => {
+      try {
+        await createUnityInstance(canvas, config, value => {
+          progress.value = value;
+        });
+        window.addEventListener("wheel", scrollPageOverCanvas, { passive: true });
+        loading.hidden = true;
+        fullscreen.disabled = !document.fullscreenEnabled || !game.requestFullscreen;
+      } catch (error) {
+        showLoadError(error);
+      }
+    };
+    loader.onerror = showLoadError;
+    document.body.appendChild(loader);
+
+    fullscreen.addEventListener("click", async () => {
+      fullscreenStatus.textContent = "";
+      try {
+        await game.requestFullscreen();
+        canvas.focus();
+      } catch (error) {
+        fullscreenStatus.textContent = "Fullscreen is unavailable.";
+      }
+    });
+    canvas.addEventListener("pointerdown", () => canvas.focus());
+    canvas.addEventListener("contextmenu", event => event.preventDefault());
+  </script>
+</body>
+</html>
